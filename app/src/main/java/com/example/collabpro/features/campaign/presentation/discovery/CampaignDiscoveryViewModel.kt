@@ -175,7 +175,7 @@ class CampaignDiscoveryViewModel @Inject constructor(private val useCases: Campa
         if (!active() || (detailJob?.isActive == true && !force)) return
         detailJob?.cancel(); val revision = ++detailRevision; val account = generation
         // A failed refresh must not leave stale availability displayed as currently verified.
-        mutableUi.update { it.copy(detail = DiscoveryDetailUiState(id, loading = true), now = clock.instant()) }
+        mutableUi.update { it.copy(detail = it.detail.copy(loading = true, failure = null), now = clock.instant()) }
         detailJob = launchForOwner {
             val response = useCases.getDetails(id)
             if (!active(account) || revision != detailRevision) return@launchForOwner
@@ -190,5 +190,5 @@ class CampaignDiscoveryViewModel @Inject constructor(private val useCases: Campa
             startClock()
         }
     }
-    private fun malformed() = ApiFailure(FailureKind.MALFORMED_RESPONSE, message = "La respuesta de campañas no corresponde a la consulta. Actualiza para volver a verificarla.")
+    private fun malformed() = ApiFailure(FailureKind.MALFORMED_RESPONSE, message = "La respuesta de campañas no corresponde a la consulta. La consulta se reintentará automáticamente.")
 }

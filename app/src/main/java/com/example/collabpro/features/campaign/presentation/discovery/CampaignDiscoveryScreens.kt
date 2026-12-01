@@ -44,7 +44,6 @@ fun CampaignExploreScreen(state: CampaignDiscoveryUiState, onEdit: (DiscoveryFil
                 Action("Siguiente", onNext, secondary = true, enabled = !results.loading && !state.pendingFilters && results.hasNext, modifier = Modifier.weight(1f))
             } }
         }
-        item { Action("Actualizar resultados", onRefresh, secondary = true, enabled = !results.loading && !state.pendingFilters) }
     }
 }
 
@@ -80,7 +79,6 @@ fun CreatorCampaignDetailScreen(state: DiscoveryDetailUiState, now: Instant, onR
                 { onProposal(summary.id) }, enabled = !state.loading) }
         }
         item { Action("Mis postulaciones", onApplications, secondary = true) }
-        item { Action("Actualizar detalle", onRefresh, secondary = true, enabled = !state.loading && state.id != null) }
     }
 }
 

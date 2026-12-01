@@ -1,5 +1,7 @@
 package com.example.collabpro.features.collaboration.presentation.workspace
 
+import com.example.collabpro.core.designsystem.AutoRefreshEffect
+
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
@@ -85,6 +87,7 @@ internal fun ResolutionEditor(uploads: List<AssetRecord>, pieces: List<DeliveryR
     var selected by remember { mutableStateOf<DeliveryRecord?>(null) }
     var attempted by remember { mutableStateOf(false) }
     val extension = outcome == ResolutionOutcome.EXTEND_CORRECTION
+    AutoRefreshEffect(extension) { if (extension && enabled) onLoadPieces() }
     val deadline = if (extension) CollaborationInputs.deadline(date) else null
     // Keep the exact revision the participant inspected. A refresh must not silently target another one.
     val piece = selected?.takeIf { chosen -> pieces.any { it.id == chosen.id && it.version == chosen.version } }
@@ -103,7 +106,6 @@ internal fun ResolutionEditor(uploads: List<AssetRecord>, pieces: List<DeliveryR
                     ?: "Seleccionar"
             }, enabled) { selected = it }
             if (pieces.isEmpty()) Text("No hay entregas rechazadas para seleccionar.")
-            Action("Actualizar entregas rechazadas", onLoadPieces, secondary = true, enabled = enabled)
             piece?.effectiveCorrectionDeadline?.let { InfoRow("Plazo vigente", it.dateLabel()) }
             DeadlineField(date, enabled) { date = it }
         }

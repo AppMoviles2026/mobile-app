@@ -32,7 +32,6 @@ fun EvaluationListScreen(state: ApplicantEvaluationState, onPage: (Int) -> Unit,
             LinkCard(entry.creator?.name ?: "Perfil no disponible", entry.application.message,
                 { if (!state.busy) onOpen(entry.application.id) }, entry.application.status.label())
         }
-        item { Action("Actualizar postulaciones", { onPage(state.page?.page ?: 0) }, secondary = true, enabled = !state.busy) }
         state.page?.let { page -> item {
             Text("Página ${page.page + 1} · ${page.total} postulaciones")
             if (page.page > 0) TextButton({ onPage(page.page - 1) }, enabled = !state.busy) { Text("Anterior") }
@@ -113,6 +112,5 @@ fun EvaluationDetailScreen(state: ApplicantEvaluationState, onRefresh: () -> Uni
                 item { Action("Rechazar postulación", { openDecision(ApplicantDecision.REJECTED) }, secondary = true, enabled = enabled) }
             }
         }
-        item { Action("Actualizar detalle", onRefresh, secondary = true, enabled = !state.busy && state.applicationId != null) }
     }
 }

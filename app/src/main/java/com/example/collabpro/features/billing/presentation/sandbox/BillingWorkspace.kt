@@ -16,6 +16,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.example.collabpro.core.designsystem.*
 import com.example.collabpro.core.domain.Page as ResultPage
 import com.example.collabpro.features.billing.application.PayPalReturnKind
@@ -25,6 +28,8 @@ import com.example.collabpro.features.identity.application.auth.SessionState
 import com.example.collabpro.features.identity.domain.model.AccountType
 import java.math.BigDecimal
 import java.util.UUID
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 
 @Composable
 internal fun BillingWorkspace(
@@ -45,7 +50,16 @@ internal fun BillingWorkspace(
     val approval: (PayPalReturnKind, UUID, String) -> Unit = { kind, id, url ->
         model.approveInBrowser(kind, id, url) { link -> activity?.let { PayPalCustomTabs.open(it, link) } == true }
     }
-    LaunchedEffect(destination, session.account.accountId, session.expiresAt) { model.open(destination) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(lifecycleOwner, destination, session.account.accountId, session.expiresAt) {
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            model.open(destination)
+            while (isActive) {
+                delay(5_000)
+                model.refreshAutomatically(destination)
+            }
+        }
+    }
 
     Page(title = when (destination.tab) {
         BillingTab.METHODS -> if (brand) "Medios de pago" else "Cuenta receptora"
@@ -91,7 +105,6 @@ internal fun BillingWorkspace(
                 }
             }
         }
-        item { Action("Actualizar estado", model::refresh, secondary = true, enabled = !state.loading) }
     }
 }
 
@@ -149,7 +162,6 @@ private fun SubscriptionContent(
                 if (record.status in setOf("APPROVAL_PENDING", "CANCEL_PENDING") && record.consentExpiresAt != null) {
                     Action("Recuperar aprobación", { model.resumeSubscription(record) }, enabled = enabled, secondary = true)
                 }
-                Action("Consultar suscripción", { model.refreshSubscription(record) }, enabled = !state.loading, secondary = true)
                 if (!record.canStart && record.status != "CANCEL_PENDING")
                     ConfirmAction("Cancelar suscripción", "El cambio se verificará con PayPal Sandbox.",
                         enabled, secondary = true) { model.cancelSubscription(record) }

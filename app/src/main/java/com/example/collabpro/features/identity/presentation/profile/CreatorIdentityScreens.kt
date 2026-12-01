@@ -18,14 +18,13 @@ fun CreatorProfileScreen(
     onSave: () -> Unit = {}, onReload: () -> Unit = {}, onDiscard: () -> Unit = {},
     onRefreshAccount: () -> Unit = {}, onSocial: () -> Unit = {}, onBack: () -> Unit = {}
 ) {
-    var confirmReload by remember { mutableStateOf(false) }
     var confirmDiscard by remember { mutableStateOf(false) }
-    if (confirmReload || confirmDiscard) AlertDialog(onDismissRequest = { confirmReload = false; confirmDiscard = false },
+    if (confirmDiscard) AlertDialog(onDismissRequest = { confirmDiscard = false },
         title = { Text("¿Descartar cambios sin guardar?") }, text = { Text("El texto editado se reemplazará por el perfil guardado.") },
         confirmButton = { TextButton(onClick = {
-            if (confirmReload) onReload() else onDiscard()
-            confirmReload = false; confirmDiscard = false
-        }) { Text("Descartar") } }, dismissButton = { TextButton(onClick = { confirmReload = false; confirmDiscard = false }) { Text("Seguir editando") } })
+            onDiscard()
+            confirmDiscard = false
+        }) { Text("Descartar") } }, dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text("Seguir editando") } })
     val busy = state.loading || state.saving
     Page("Perfil de creador", subtitle = "Administra tu contenido, audiencia y presentación para las empresas.", onBack = onBack) {
         if (state.loading) item { LinearProgressIndicator(Modifier.fillMaxWidth()); Text("Cargando perfil…") }
@@ -40,13 +39,11 @@ fun CreatorProfileScreen(
             if (state.dirty) item { Text("Tienes cambios sin guardar.", style = MaterialTheme.typography.labelLarge) }
             item { Action(if (state.saving) "Guardando…" else "Guardar perfil", onSave, enabled = state.dirty && !busy) }
             if (state.dirty) item { Action("Descartar cambios", { confirmDiscard = true }, secondary = true, enabled = !busy) }
-            if (state.accountRefreshFailed) item { Action("Actualizar nombre de la sesión", onRefreshAccount, secondary = true, enabled = !busy) }
             item { Action("Redes sociales", onSocial, secondary = true, enabled = !busy) }
         }
-        item { Action(if (state.profile == null) "Reintentar carga" else "Actualizar perfil",
-            { if (state.dirty) confirmReload = true else onReload() }, secondary = true, enabled = !busy) }
+        if (state.profile == null) item { Action("Reintentar carga", onReload, secondary = true, enabled = !busy) }
         if (state.failure?.kind in listOf(FailureKind.NETWORK, FailureKind.TIMEOUT) && state.profile != null)
-            item { Notice("Actualiza el perfil para comprobar si se guardaron tus cambios.") }
+            item { Notice("No se pudo consultar el perfil. Tus cambios se conservan mientras se verifica el estado.") }
     }
 }
 
@@ -86,7 +83,6 @@ fun LinkedSocialAccountsScreen(
                 link.failure?.let { IdentityFailureNotice(it) }
                 if (link.checking) { LinearProgressIndicator(Modifier.fillMaxWidth()); Text("Comprobando vinculación…") }
                 if (pending) {
-                    Action("Comprobar resultado", onCheck, enabled = !link.checking && !starting)
                     if (link.failure?.code == "BROWSER_UNAVAILABLE") Action("Abrir navegador nuevamente", onReopenBrowser, secondary = true)
                     Action("Dejar de seguir este intento", { confirmForget = true }, secondary = true, enabled = !link.checking && !starting)
                 }
@@ -101,7 +97,6 @@ fun LinkedSocialAccountsScreen(
                 Text(if (account.status == SocialAccountStatus.ACTIVE) "Autorizada" else "Permiso revocado")
             }
         }
-        item { Action("Actualizar cuentas", onReload, secondary = true, enabled = !state.loading) }
         SocialPlatform.entries.forEach { platform -> item {
             Action(if (state.starting == platform) "Preparando autorización…" else "Vincular ${platform.displayLabel()}",
                 { onAuthorize(platform) }, enabled = !pending && !starting && state.link?.checking != true)

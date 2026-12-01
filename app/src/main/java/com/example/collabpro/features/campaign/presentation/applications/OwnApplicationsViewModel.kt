@@ -105,7 +105,7 @@ class OwnApplicationsViewModel @Inject constructor(private val applications: App
         val id = ui.value.detail.id ?: return
         if (!active() || ui.value.form.busy) return
         detailJob?.cancel(); val revision = ++detailRevision; val account = generation; val creator = owner!!.profileId
-        mutableUi.update { it.copy(detail = OwnApplicationDetailUiState(id, loading = true)) }
+        mutableUi.update { it.copy(detail = it.detail.copy(loading = true, failure = null)) }
         detailJob = launchForOwner {
             val response = applications.getDetails(id)
             if (!active(account) || revision != detailRevision) return@launchForOwner
@@ -219,12 +219,12 @@ class OwnApplicationsViewModel @Inject constructor(private val applications: App
                     } else {
                         setForm(ui.value.form.copy(application = remote, proposal = ApplicationProposal(remote.message, remote.confirmedRequirementIds), submission = null,
                             checkedAbsence = false, busy = false, notice = "Postulación enviada."))
-                        showConfirmed(remote, "Envío confirmado. Actualiza el detalle para consultar su estado actual.")
+                        showConfirmed(remote, "Envío confirmado. Se está consultando su estado actual.")
                         // An idempotent POST replay can contain the original snapshot, not today's status.
                         val current = applications.getDetails(remote.id)
                         if (!active(account)) return@launchForOwner
                         val detail = when (current) {
-                            is ApiResult.Failure -> OwnApplicationDetailUiState(remote.id, failure = current.error, notice = "El envío sí fue confirmado. No se pudo consultar su estado actual; actualiza el detalle.")
+                            is ApiResult.Failure -> OwnApplicationDetailUiState(remote.id, failure = current.error, notice = "El envío fue confirmado. La consulta de su estado actual se reintentará automáticamente.")
                             is ApiResult.Success -> if (!current.value.belongsTo(creator, id, remote.id)) OwnApplicationDetailUiState(remote.id, failure = malformed())
                                 else { recordRemote(current.value); OwnApplicationDetailUiState(remote.id, current.value, notice = "Postulación registrada y estado actual consultado.") }
                         }
@@ -246,7 +246,7 @@ class OwnApplicationsViewModel @Inject constructor(private val applications: App
     private suspend fun resolveDuplicate(account: Long, creator: UUID, campaign: UUID, failure: ApiFailure) {
         setForm(ui.value.form.copy(checkedAbsence = false, duplicateKnown = true))
         when (val found = findOwn(creator, campaign)) {
-            is ApiResult.Failure -> if (active(account)) formError(found.error, "Ya postulaste a esta campaña. Actualiza la vista o abre Mis postulaciones.")
+            is ApiResult.Failure -> if (active(account)) formError(found.error, "Ya postulaste a esta campaña. El estado se verifica automáticamente; también puedes abrir Mis postulaciones.")
             is ApiResult.Success -> if (active(account)) {
                 if (found.value == null) formError(failure, "Ya existe una postulación, pero no se localizó en la consulta. No se enviará una nueva automáticamente.")
                 else {
@@ -342,6 +342,11 @@ class OwnApplicationsViewModel @Inject constructor(private val applications: App
             val account = generation; val creator = owner!!.profileId; setForm(state.copy(busy = true))
             operationJob = launchForOwner { reconcileWrite(pending, account, creator, null) }
         } else { setForm(state.copy(loading = true, checkedAbsence = false, failure = null)); loadForm() }
+    }
+    fun verifyAutomatically() {
+        val state = ui.value.form
+        if (!state.loading && !state.busy &&
+            (state.failure != null || state.pendingWrite != null || state.submission != null)) verifyForm()
     }
     /** Explicit user choice after reading both versions; never an automatic retry on a fresh version. */
     fun useLatest(keepLocal: Boolean) {

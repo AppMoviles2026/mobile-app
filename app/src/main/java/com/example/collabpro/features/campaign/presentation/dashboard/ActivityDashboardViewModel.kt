@@ -47,7 +47,7 @@ class ActivityDashboardViewModel @Inject constructor(private val totals: LoadOwn
     fun refresh() {
         if (!active()) return
         request?.cancel(); val expected = ++revision; val account = owner!!
-        mutableUi.update { it.copy(total = null, loading = true, failure = null) }
+        mutableUi.update { it.copy(loading = true, failure = null) }
         request = viewModelScope.launch(ExpectedAccount(account.accountId, expiry!!)) {
             val result = if (account.accountType == AccountType.BRAND) totals.campaigns(account.profileId) else totals.applications(account.profileId)
             if (!active() || expected != revision) return@launch

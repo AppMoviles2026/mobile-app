@@ -115,6 +115,12 @@ class CreatorIdentityViewModel @Inject constructor(
             }) }
         }
     }
+    fun refreshProfileAutomatically() {
+        val state = ui.value.profile
+        if (state.loading || state.saving) return
+        if (state.accountRefreshFailed) refreshAccountName()
+        else if (!state.dirty) loadProfile(force = true)
+    }
 
     fun editProfile(update: ProfileDraft.() -> ProfileDraft) {
         if (activeCreator() == null) return
@@ -152,7 +158,7 @@ class CreatorIdentityViewModel @Inject constructor(
                     if (!current(revision)) return@launch
                     mutableUi.update { it.copy(profile = it.profile.copy(saving = false,
                         accountRefreshFailed = refreshed is ApiResult.Failure,
-                        notice = if (refreshed is ApiResult.Failure) "Perfil guardado. El nombre de Inicio se actualizará cuando vuelvas a intentarlo."
+                        notice = if (refreshed is ApiResult.Failure) "Perfil guardado. El nombre de Inicio se actualizará automáticamente."
                             else "Perfil guardado.")) }
                 }
             }

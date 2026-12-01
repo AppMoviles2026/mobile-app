@@ -37,6 +37,51 @@ class SandboxBillingViewModelTest {
 
     @After fun cleanup() { owners.clear() }
 
+    @Test fun `automatic refresh loads linked method and stops polling completed authorization`() = runTest(main.dispatcher) {
+        auth.signIn("company@example.test", "pass")
+        val destination = BillingDestination(BillingTab.METHODS)
+        vm.open(destination)
+        runCurrent()
+        vm.beginLink()
+        runCurrent()
+        val method = BillingMethod(UUID.randomUUID(), BillingPurpose.PAYMENT, "ACTIVE", "PAYPAL", "SANDBOX",
+            "m***@example.test", clock.instant(), 0)
+        repository.authorizationResult = repository.authorizationResult.copy(status = "LINKED", methodId = method.methodId)
+        repository.linkedMethods = listOf(method)
+
+        vm.refreshAutomatically(destination)
+        runCurrent()
+
+        assertEquals("LINKED", vm.ui.value.authorization!!.status)
+        assertEquals(method, vm.ui.value.methods!!.items.single())
+        val reads = repository.authorizationReads
+        vm.refreshAutomatically(destination)
+        runCurrent()
+        assertEquals(reads, repository.authorizationReads)
+    }
+
+    @Test fun `automatic payment refresh only reads visible operation without capturing`() = runTest(main.dispatcher) {
+        auth.signIn("company@example.test", "pass")
+        val destination = BillingDestination(BillingTab.COMPENSATION, repository.collaboration)
+        vm.open(destination)
+        runCurrent()
+        val reads = repository.compensationReads
+        vm.refreshAutomatically(BillingDestination(BillingTab.METHODS))
+        runCurrent()
+        assertEquals(reads, repository.compensationReads)
+
+        repository.compensationResult = repository.compensation.copy(status = "PAID", wasPaid = true,
+            fundedAt = clock.instant(), paidAt = clock.instant(), approvalUrl = null, availableActions = emptyList())
+        vm.refreshAutomatically(destination)
+        runCurrent()
+        assertTrue(vm.ui.value.compensation!!.wasPaid)
+        assertTrue(repository.confirmations.isEmpty())
+        assertEquals(0, repository.refreshes)
+        vm.refreshAutomatically(destination)
+        runCurrent()
+        assertEquals(reads + 1, repository.compensationReads)
+    }
+
     @Test fun `browser return only reconciles once even through recreation until company confirms`() = runTest(main.dispatcher) {
         auth.signIn("company@example.test", "pass")
         val destination = BillingDestination(BillingTab.COMPENSATION, repository.collaboration)
@@ -133,8 +178,18 @@ private class BillingFake : BillingRepository {
     val confirmations = mutableListOf<ConfirmCompensation>()
     var confirmFailure: ApiResult.Failure? = null
     var refreshes = 0
+    var compensationReads = 0
+    var compensationResult = compensation
+    var authorizationReads = 0
+    var authorizationResult = BillingAuthorization(UUID.randomUUID(), BillingPurpose.PAYMENT, "PAYPAL", "SANDBOX",
+        "PENDING_APPROVAL", AuthFixtures.now.plusSeconds(1800),
+        "https://www.sandbox.paypal.com/agreements/approve?token=opaque", null, null, 0)
+    var linkedMethods = emptyList<BillingMethod>()
 
-    override suspend fun compensation(id: UUID) = ApiResult.Success(compensation)
+    override suspend fun compensation(id: UUID): ApiResult<BillingCompensation> {
+        compensationReads++
+        return ApiResult.Success(compensationResult)
+    }
     override suspend fun refreshPayment(id: UUID): ApiResult<BillingCompensation> {
         refreshes++
         return ApiResult.Success(compensation.copy(version = 8))
@@ -144,10 +199,14 @@ private class BillingFake : BillingRepository {
         return confirmFailure ?: ApiResult.Success(compensation.copy(status = "PAYOUT_PENDING", version = body.expectedVersion + 1,
             fundedAt = AuthFixtures.now, approvalUrl = null, availableActions = emptyList()))
     }
-    override suspend fun methods(id: UUID, page: PageRequest): ApiResult<Page<BillingMethod>> = ApiResult.Success(empty(page))
+    override suspend fun methods(id: UUID, page: PageRequest): ApiResult<Page<BillingMethod>> =
+        ApiResult.Success(Page(linkedMethods, linkedMethods.size.toLong(), page.page, page.size))
     override suspend fun compensationHistory(id: UUID, page: PageRequest): ApiResult<Page<CompensationAudit>> = ApiResult.Success(empty(page))
-    override suspend fun beginLink(id: UUID, body: BeginBilling): ApiResult<BillingAuthorization> = unexpected()
-    override suspend fun authorization(id: UUID): ApiResult<BillingAuthorization> = unexpected()
+    override suspend fun beginLink(id: UUID, body: BeginBilling): ApiResult<BillingAuthorization> = ApiResult.Success(authorizationResult)
+    override suspend fun authorization(id: UUID): ApiResult<BillingAuthorization> {
+        authorizationReads++
+        return ApiResult.Success(authorizationResult)
+    }
     override suspend fun cancelLink(id: UUID): ApiResult<BillingAuthorization> = unexpected()
     override suspend fun validateMethod(id: UUID, body: ValidateBillingMethod): ApiResult<BillingReadiness> = unexpected()
     override suspend fun plans(): ApiResult<List<SubscriptionPlan>> = unexpected()

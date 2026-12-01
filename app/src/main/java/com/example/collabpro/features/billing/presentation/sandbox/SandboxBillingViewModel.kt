@@ -93,14 +93,30 @@ class SandboxBillingViewModel @Inject constructor(
                 audit = if (ui.value.destination?.collaborationId == destination.collaborationId) ui.value.audit else null
             )
         }
-        load(reconcile = false)
+        load()
     }
 
     internal fun consumeNavigation() { mutableUi.value = ui.value.copy(navigation = null) }
 
-    internal fun refresh() = load(reconcile = true)
+    internal fun refreshAutomatically(destination: BillingDestination) {
+        val state = ui.value
+        if (state.destination != destination || state.loading) return
+        val waiting = when (destination.tab) {
+            BillingTab.METHODS -> state.authorization?.terminal == false
+            BillingTab.SUBSCRIPTION -> state.subscription?.status in setOf(
+                "PREPARING", "APPROVAL_PENDING", "PAYMENT_PENDING", "CANCEL_PENDING"
+            )
+            BillingTab.COMPENSATION -> state.compensation?.let {
+                it.paymentApplicable && !it.wasPaid && it.status in setOf(
+                    "AWAITING_COMPANY_APPROVAL", "CAPTURE_PENDING", "FUNDED", "PAYOUT_PENDING"
+                )
+            } == true
+        }
+        // Solo consulta el resultado; aprobar, cobrar y reintentar siguen siendo acciones explícitas.
+        if (waiting || state.failure != null) load()
+    }
 
-    private fun load(reconcile: Boolean) {
+    private fun load() {
         val destination = ui.value.destination ?: return
         runForOwner { active ->
             when (destination.tab) {
@@ -120,7 +136,7 @@ class SandboxBillingViewModel @Inject constructor(
                 }
                 BillingTab.COMPENSATION -> {
                     val id = destination.collaborationId ?: return@runForOwner
-                    val response = if (reconcile) repository.refreshPayment(id) else repository.compensation(id)
+                    val response = repository.compensation(id)
                     val loaded = consume(active, response) { mutableUi.value = ui.value.copy(compensation = it) }
                     if (!loaded && scope() == active) mutableUi.value = ui.value.copy(compensation = null)
                     if (brand()) loadUsable(active)
@@ -362,7 +378,7 @@ class SandboxBillingViewModel @Inject constructor(
             }?.approvalUrl
         }
         if (state.loading || current != raw || PayPalSandboxLinks.approval(raw) == null) {
-            fail(active, "La aprobación Sandbox ya no está disponible. Actualiza el estado.")
+            fail(active, "La aprobación Sandbox ya no está disponible. Espera a que se actualice el estado.")
             return
         }
         val next = BrowserReturnTicket(active, kind, id)
@@ -387,7 +403,7 @@ class SandboxBillingViewModel @Inject constructor(
         val expected = ticket ?: return
         if (ui.value.loading || expected.owner != active || expected.kind != link.kind || expected.id != link.id) return
         queuedReturn = null
-        // Consume the matching browser return once. Read and explicit refresh remain available.
+        // El retorno se procesa una sola vez; las consultas posteriores verifican el estado.
         setTicket(null)
         val destination = when (link.kind) {
             PayPalReturnKind.LINK -> BillingDestination(BillingTab.METHODS)

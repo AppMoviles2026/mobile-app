@@ -125,6 +125,15 @@ class CollaborationWorkspaceViewModel @Inject constructor(
             }
         }
     }
+    internal fun refreshAutomatically() {
+        val state = ui.value
+        // Estas pantallas contienen formularios o crean un acuerdo; no se repiten al consultar.
+        if (state.busy || state.destination.page in setOf(
+                CollaborationPage.PROPOSAL, CollaborationPage.SUBMIT, CollaborationPage.CORRECT,
+                CollaborationPage.OPEN_INCIDENT, CollaborationPage.PROPOSE_RESOLUTION
+            )) return
+        refresh()
+    }
 
     internal fun decideAgreement(record: AgreementRecord, decision: AgreementDecision) {
         write({ repository.decideAgreement(record.id, DecideAgreement(record.snapshot.termsVersion, decision)) }) { next ->

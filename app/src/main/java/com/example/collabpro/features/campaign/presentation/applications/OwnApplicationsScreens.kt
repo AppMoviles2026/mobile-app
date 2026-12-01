@@ -21,7 +21,7 @@ fun OwnApplicationsScreen(state: OwnApplicationsListUiState, onDetail: (UUID) ->
         state.page?.let { page ->
             item { Text("${page.total} postulaciones · Página ${page.page.toLong() + 1} de ${maxOf(1L, (page.total + page.size - 1) / page.size)}") }
             if (page.items.isEmpty() && !state.loading) item { Panel("Sin postulaciones en esta página") {
-                Text(if (page.total == 0L) "Todavía no has postulado a una campaña." else "La página no tiene resultados. Regresa a la anterior o actualiza.")
+                Text(if (page.total == 0L) "Todavía no has postulado a una campaña." else "La página no tiene resultados. Regresa a la anterior.")
             } }
             items(page.items, key = { it.id }) { application -> Panel(application.campaignTitle) {
                 Text(application.brandName); Status(application.status.label()); Text(application.message)
@@ -33,7 +33,6 @@ fun OwnApplicationsScreen(state: OwnApplicationsListUiState, onDetail: (UUID) ->
                 Action("Siguiente", onNext, secondary = true, enabled = state.hasNext && !state.loading, modifier = Modifier.weight(1f))
             } }
         }
-        item { Action("Actualizar postulaciones", onRetry, secondary = true, enabled = !state.loading) }
         item { Action("Explorar campañas", onExplore, secondary = true) }
     }
 }
@@ -97,7 +96,6 @@ fun OwnApplicationFormScreen(state: OwnApplicationFormUiState, now: Instant, onM
             if (remote.status == ApplicationStatus.PENDING) Action("Conservar mi propuesta para editar", { resolution = true }, secondary = true, enabled = !state.busy && !state.loading)
         } } }
         if (state.submission != null || state.pendingWrite != null) item { Notice("Comprueba el estado de la postulación antes de volver a enviarla o editarla.") }
-        item { Action("Comprobar estado", onVerify, secondary = true, enabled = !state.busy && !state.loading && state.campaignId != null) }
         item { Action("Mis postulaciones", onList, secondary = true) }
     }
 }
@@ -137,7 +135,6 @@ fun OwnApplicationDetailScreen(state: OwnApplicationDetailUiState, onEdit: () ->
             item { Action("Ver condiciones de la campaña", { onCampaign(application.campaignId) }, secondary = true, enabled = !state.busy && !state.loading) }
         }
         if (state.pendingOperation) item { Notice("La última operación no está confirmada. Verifica antes de editar o cancelar de nuevo.") }
-        item { Action("Actualizar o verificar postulación", onVerify, secondary = true, enabled = !state.loading && !state.busy && state.id != null) }
         item { Action("Mis postulaciones", onList, secondary = true) }
     }
 }

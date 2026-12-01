@@ -96,17 +96,17 @@ internal fun CollaborationWorkspace(session: SessionState.Authenticated, model: 
         }
     }
     LaunchedEffect(session.account.accountId, session.expiresAt) { model.enter() }
+    AutoRefreshEffect(target, session.account.accountId, session.expiresAt) { model.refreshAutomatically() }
     BackHandler(enabled = state.countBack > 0 || !enabled, onBack = back)
 
     Page(target.page.title(), onBack = back) {
         if (state.busy) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
         state.failure?.let { item { Notice(it.message) } }
         state.notice?.let { item { Notice(it) } }
-        if (state.stale) item { Notice("Actualiza la vista antes de volver a confirmar.") }
+        if (state.stale) item { Notice("Se está verificando el estado antes de volver a confirmar.") }
         if (state.uncertain) item {
             Notice("No pudimos confirmar el resultado. Consulta el estado antes de volver a intentarlo.")
             Action("Recuperar operación", model::retry, enabled = !state.busy)
-            if (target.page !in listOf(PROPOSAL)) Action("Consultar estado", model::refresh, secondary = true, enabled = !state.busy)
         }
         when (content) {
             is CollaborationContent.Collaborations -> {
@@ -233,7 +233,6 @@ internal fun CollaborationWorkspace(session: SessionState.Authenticated, model: 
             null -> if (!state.busy && state.failure == null) item { Text("Cargando…") }
         }
         if (!state.busy && !state.uncertain) item {
-            Action("Actualizar", model::refresh, secondary = true)
         }
     }
 }

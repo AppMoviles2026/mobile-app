@@ -34,7 +34,6 @@ fun OwnCampaignsScreen(state: OwnCampaignsUiState, editor: CampaignEditorUiState
         items(state.page?.items.orEmpty(), key = { it.id.toString() }) { campaign ->
             LinkCard(campaign.title, "${campaign.category} • ${campaign.location ?: "Sin ubicación"}", { onOpen(campaign.id) }, campaign.status.label())
         }
-        item { Action("Actualizar lista", { onPage(state.page?.page ?: 0) }, secondary = true, enabled = !state.loading) }
         state.page?.let { page -> item {
             Text("Página ${page.page + 1} • ${page.total} campañas en total")
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -66,7 +65,6 @@ fun CampaignBasicsScreen(state: CampaignEditorUiState, onEdit: (CampaignBasics.(
             item { Action("Continuar a condiciones", onContinue, enabled = !state.busy && !state.restoring) }
             item { Action(if (state.busy) "Procesando…" else "Guardar borrador", onSave, secondary = true, enabled = !state.busy && !state.readOnly && !state.restoring) }
             if (draft.serverId != null) {
-                item { Action("Comprobar estado", onCheck, secondary = true, enabled = !state.busy) }
                 item { Action("Cargar borrador guardado", { confirmReload = true }, secondary = true, enabled = !state.busy) }
             }
         }
@@ -122,7 +120,6 @@ fun CampaignConditionsScreen(state: CampaignEditorUiState, onEdit: (ConditionsDr
                 item { Action("Publicar campaña", { confirmPublish = true }, enabled = !state.busy && !state.restoring) }
             }
             if (state.draft.serverId != null) {
-                item { Action("Comprobar estado", onCheck, secondary = true, enabled = !state.busy) }
                 item { Action("Cargar condiciones guardadas", { confirmReload = true }, secondary = true, enabled = !state.busy) }
             }
         }
@@ -159,7 +156,6 @@ fun OwnedCampaignDetailScreen(state: OwnedCampaignDetailUiState, onRetry: () -> 
                 item { Action("Eliminar borrador", { confirm = "discard" }, secondary = true, enabled = !state.busy && !state.loading) }
             } else if (details.summary.status == CampaignStatus.OPEN) item { Action("Cerrar postulaciones", { confirm = "close" }, secondary = true, enabled = !state.busy && !state.loading) }
         }
-        item { Action("Actualizar detalle", onRetry, secondary = true, enabled = !state.busy && !state.loading) }
     }
 }
 

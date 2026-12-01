@@ -150,6 +150,11 @@ class BrandCampaignViewModel @Inject constructor(private val useCases: CampaignU
         val revision = generation
         editorJob = launchForOwner launch@ { reconcile(revision) }
     }
+    fun checkAutomatically() {
+        val state = ui.value.editor
+        if (!state.busy && !state.restoring && !state.localSaving &&
+            (state.draft?.pending != null || state.details == null)) checkServer()
+    }
     private suspend fun reconcile(revision: Long) {
         val draft = ui.value.editor.draft ?: return
         val id = draft.serverId ?: return
@@ -217,10 +222,16 @@ class BrandCampaignViewModel @Inject constructor(private val useCases: CampaignU
             }) }
         }
     }
-    fun openDetails(id: UUID) {
+    fun openDetails(id: UUID) = loadDetails(id, navigate = true)
+    fun refreshSelected() {
+        val state = ui.value.detail
+        if (!state.loading && !state.busy) state.id?.let { loadDetails(it, navigate = false) }
+    }
+    private fun loadDetails(id: UUID, navigate: Boolean) {
         if (!active() || ui.value.detail.busy) return
         detailJob?.cancel(); val revision = generation; val request = ++detailRevision
-        mutableUi.update { it.copy(detail = OwnedCampaignDetailUiState(id = id, loading = true), navigate = CampaignView.DETAIL) }
+        mutableUi.update { it.copy(detail = if (navigate) OwnedCampaignDetailUiState(id = id, loading = true)
+            else it.detail.copy(loading = true), navigate = if (navigate) CampaignView.DETAIL else it.navigate) }
         detailJob = launchForOwner launch@ {
             val result = useCases.getDetails(id)
             if (!active(revision) || request != detailRevision) return@launch
@@ -272,7 +283,7 @@ class BrandCampaignViewModel @Inject constructor(private val useCases: CampaignU
             val result = if (discard) useCases.discardDraft(id) else useCases.close(id)
             if (!active(revision)) return@launch
             if (result is ApiResult.Failure) {
-                mutableUi.update { it.copy(detail = it.detail.copy(busy = false, failure = result.error, notice = "Resultado no confirmado. Actualiza el detalle antes de repetir la operación.")) }
+                mutableUi.update { it.copy(detail = it.detail.copy(busy = false, failure = result.error, notice = "Resultado no confirmado. El estado se verifica automáticamente antes de repetir la operación.")) }
             } else {
                 if (!discard) {
                     val closed = (result as ApiResult.Success).value as CampaignDetails

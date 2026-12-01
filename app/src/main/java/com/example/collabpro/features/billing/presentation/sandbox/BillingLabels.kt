@@ -6,7 +6,7 @@ internal fun String.billingReason(): String? = when (this) {
     "COMPENSATION_NOT_ELIGIBLE" -> "La colaboración aún no cumple las condiciones para iniciar el pago."
     "PROVIDER_NOT_CONFIGURED" -> "Esta opción de PayPal Sandbox no está disponible."
     "PROVIDER_UNAVAILABLE" -> "PayPal Sandbox no respondió. Consulta el estado antes de continuar."
-    "CONCURRENT_UPDATE" -> "El estado cambió. Actualiza y revisa el nuevo estado."
+    "CONCURRENT_UPDATE" -> "El estado cambió. Revisa el nuevo estado antes de confirmar."
     "AUTHORIZATION_EXPIRED" -> "La aprobación venció. Consulta el estado antes de volver a intentarlo."
     "APPROVAL_CANCELLED" -> "Se interrumpió la aprobación en el navegador."
     "AWAITING_APPROVAL" -> "Primero aprueba la orden con la cuenta PayPal Sandbox vinculada."

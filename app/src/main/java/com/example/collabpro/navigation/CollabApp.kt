@@ -36,6 +36,7 @@ import com.example.collabpro.features.campaign.presentation.applications.*
 import com.example.collabpro.features.campaign.presentation.dashboard.*
 import com.example.collabpro.features.campaign.application.drafts.PreparationGoal
 import com.example.collabpro.features.performance.presentation.workspace.*
+import com.example.collabpro.core.designsystem.AutoRefreshEffect
 
 @Composable
 fun CollabApp(authentication: AuthenticationViewModel, creatorIdentity: CreatorIdentityViewModel, brandCampaigns: BrandCampaignViewModel, campaignDiscovery: CampaignDiscoveryViewModel, ownApplications: OwnApplicationsViewModel, dashboard: ActivityDashboardViewModel, brandProfile: BrandProfileViewModel, applicants: ApplicantEvaluationViewModel, collaborations: CollaborationWorkspaceViewModel, billing: SandboxBillingViewModel, performance: PerformanceViewModel) {
@@ -128,6 +129,40 @@ private fun PrivateRoutes(app: AppState, onSignOut: () -> Unit, creatorIdentity:
     dashboard: ActivityDashboardViewModel, dashboardUi: ActivityDashboardUiState,
     brandProfile: BrandProfileViewModel, session: SessionState.Authenticated, applicants: ApplicantEvaluationViewModel, collaborations: CollaborationWorkspaceViewModel, billing: SandboxBillingViewModel, performance: PerformanceViewModel) {
     val account = app.authenticatedAccount ?: return
+    AutoRefreshEffect(app.route, account.accountId, session.expiresAt) {
+        when (app.route) {
+            Route.BRAND_HOME, Route.CREATOR_HOME -> {
+                if (!dashboard.ui.value.loading) dashboard.refresh()
+                if (app.role == UserRole.CREATOR && creatorIdentity.ui.value.profile.accountRefreshFailed)
+                    creatorIdentity.refreshAccountName()
+                if (app.role == UserRole.BRAND && brandProfile.ui.value.accountRefreshFailure != null)
+                    brandProfile.refreshAccount()
+                if (app.role == UserRole.CREATOR && !campaignDiscovery.ui.value.opportunities.loading)
+                    campaignDiscovery.loadOpportunities(force = true)
+            }
+            Route.BRAND_CAMPAIGNS -> if (!brandCampaigns.ui.value.campaigns.loading)
+                brandCampaigns.loadCampaigns(brandCampaigns.ui.value.campaigns.page?.page ?: 0)
+            Route.CAMPAIGN_SEARCH -> if (!campaignDiscovery.ui.value.results.loading && !campaignDiscovery.ui.value.pendingFilters)
+                campaignDiscovery.refreshSearch()
+            Route.CAMPAIGN_DETAIL -> if (app.role == UserRole.BRAND) brandCampaigns.refreshSelected()
+                else if (!campaignDiscovery.ui.value.detail.loading) campaignDiscovery.refreshDetail(force = true)
+            Route.MY_APPLICATIONS -> if (!ownApplications.ui.value.list.loading) ownApplications.retryList()
+            Route.APPLICATION_DETAIL -> if (!ownApplications.ui.value.detail.loading && !ownApplications.ui.value.detail.busy)
+                ownApplications.verifySelected()
+            Route.APPLICATION_FORM -> ownApplications.verifyAutomatically()
+            Route.CAMPAIGN_FORM, Route.CAMPAIGN_TERMS -> brandCampaigns.checkAutomatically()
+            Route.APPLICANTS -> if (!applicants.ui.value.busy) applicants.refreshList()
+            Route.APPLICANT_DETAIL -> if (!applicants.ui.value.busy) applicants.refreshDetail()
+            Route.CREATOR_PROFILE -> creatorIdentity.refreshProfileAutomatically()
+            Route.BRAND_PROFILE -> brandProfile.refreshAutomatically()
+            Route.SOCIAL_ACCOUNTS -> {
+                creatorIdentity.loadSocialAccounts()
+                if (creatorIdentity.ui.value.social.link?.status == com.example.collabpro.features.identity.domain.model.AuthorizationStatus.PENDING)
+                    creatorIdentity.checkAuthorization()
+            }
+            else -> Unit
+        }
+    }
     val billingState by billing.ui.collectAsStateWithLifecycle()
     LaunchedEffect(billingState.navigation, billingState.owner, billingState.expiresAt) {
         if (billingState.owner == account.accountId && billingState.expiresAt == session.expiresAt) {

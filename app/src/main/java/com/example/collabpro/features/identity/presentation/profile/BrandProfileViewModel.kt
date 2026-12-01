@@ -63,6 +63,12 @@ class BrandProfileViewModel @Inject constructor(
         val state = ui.value
         if (!state.dirty && state.latestForReview == null) reload()
     }
+    fun refreshAutomatically() {
+        val state = ui.value
+        if (state.busy) return
+        if (state.accountRefreshFailure != null) refreshAccount()
+        else if ((!state.dirty || state.needsReload) && state.latestForReview == null) reload()
+    }
 
     fun reload() {
         val account = synchronizeSession() ?: return

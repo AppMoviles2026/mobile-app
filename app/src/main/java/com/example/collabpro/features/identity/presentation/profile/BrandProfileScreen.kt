@@ -92,15 +92,14 @@ fun BrandProfileScreen(
             item { Action("Guardar perfil", onSave, enabled = state.canSave) }
             if (state.canSave) item { Action("Descartar cambios", onDiscard, secondary = true) }
         }
-        if (!state.loading) item {
+        if (!state.loading && state.profile == null) item {
             Action(
-                if (state.profile == null) "Reintentar carga" else "Actualizar perfil",
+                "Reintentar carga",
                 onReload, secondary = true, enabled = !state.busy
             )
         }
         state.accountRefreshFailure?.let { failure ->
             item { Notice("No se pudo actualizar el nombre del panel. ${failure.message}") }
-            item { Action("Actualizar nombre del panel", onRefreshAccount, secondary = true, enabled = !state.busy) }
         }
     }
 }

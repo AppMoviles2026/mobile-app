@@ -73,6 +73,7 @@ internal fun PerformanceWorkspace(session: SessionState.Authenticated, id: UUID,
         }
     }
     LaunchedEffect(id, session.account.accountId, session.expiresAt) { model.open(id) }
+    AutoRefreshEffect(id, session.account.accountId, session.expiresAt) { model.refresh() }
     val back = { if (owned?.collaboration != id || !model.back()) onBack() }
     BackHandler(onBack = back)
     val enabled = !state.busy && !state.uncertain
@@ -196,7 +197,6 @@ internal fun PerformanceWorkspace(session: SessionState.Authenticated, id: UUID,
                 }
             }
         }
-        item { Action("Actualizar vista", model::refresh, secondary = true, enabled = !state.busy) }
     }
 }
 

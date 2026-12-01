@@ -35,6 +35,17 @@ class BrandCampaignViewModelTest {
     private suspend fun login() { authentication.signIn("brand@example.test", "password123") }
     private fun fill() { vm.editBasics { CampaignFixtures.basics }; vm.editConditions { CampaignFixtures.terms } }
 
+    @Test fun `automatic campaign check reconciles uncertain publication without another write`() = runTest(main.dispatcher) {
+        login(); runCurrent(); fill()
+        repository.publishAfterCommitFailure = CampaignFixtures.failure(FailureKind.TIMEOUT)
+        vm.prepare(PreparationGoal.PUBLICATION); runCurrent()
+        val writes = repository.events.filter { it != "details" && it != "mine" }
+        vm.checkAutomatically(); runCurrent()
+        assertEquals(CampaignStatus.OPEN, vm.ui.value.editor.details?.summary?.status)
+        assertNull(vm.ui.value.editor.draft?.pending)
+        assertEquals(writes, repository.events.filter { it != "details" && it != "mine" })
+    }
+
     @Test fun `creator and unverified session cannot read or create owned campaigns`() = runTest(main.dispatcher) {
         runCurrent(); vm.loadCampaigns(); vm.prepare(PreparationGoal.BASIC_DRAFT); runCurrent(); assertTrue(repository.events.isEmpty())
         identity.loginResult = ApiResult.Success(AuthFixtures.session); login(); runCurrent(); vm.loadCampaigns(); runCurrent(); assertTrue(repository.events.isEmpty())

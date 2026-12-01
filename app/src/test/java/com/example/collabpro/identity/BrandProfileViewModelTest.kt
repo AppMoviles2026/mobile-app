@@ -51,6 +51,20 @@ class BrandProfileViewModelTest {
 
     private suspend fun signIn() { auth.signIn("brand@example.test", "password123") }
 
+    @Test fun `automatic profile refresh does not overwrite edits or send updates`() = runTest(main.dispatcher) {
+        signIn()
+        vm.open()
+        runCurrent()
+        vm.edit { copy(description = "Mi edición") }
+        val reads = repository.reads
+        repository.read = { ApiResult.Success(initial.copy(description = "Edición remota", version = 1)) }
+        vm.refreshAutomatically()
+        runCurrent()
+        assertEquals(reads, repository.reads)
+        assertEquals("Mi edición", vm.ui.value.draft?.description)
+        assertTrue(repository.updates.isEmpty())
+    }
+
     @Test fun `first edit saves the initial version and refreshes the verified session name`() = runTest(main.dispatcher) {
         signIn()
         vm.open()
