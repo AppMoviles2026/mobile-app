@@ -229,6 +229,7 @@ private fun CompensationContent(
         record.openIncidentCount > 0 || record.unavailableReason != null) return
     if ("INITIATE_PAYMENT" in record.availableActions) {
         if (record.fundedAt == null) {
+            Notice("Para pagar, la empresa y el creador deben tener sus cuentas PayPal vinculadas. Al iniciar se prepara la orden; después debes abrir PayPal y aprobarla.")
             val method = SelectPaymentMethod(methods, enabled, onMethods)
             ConfirmAction("Iniciar pago Sandbox", "PayPal solicitará la aprobación del importe acordado.",
                 enabled && method != null) { model.beginPayment(record, method) }
@@ -238,6 +239,9 @@ private fun CompensationContent(
         }
     }
     if ("CONFIRM_FUNDING" in record.availableActions && record.fundedAt == null) {
+        if (record.approvalUrl != null)
+            Notice("Orden preparada. Pulsa «Abrir aprobación en PayPal», autoriza el pago y regresa. Después pulsa «Confirmar ingreso Sandbox».")
+        else Notice("La aprobación de PayPal aún no está disponible. El estado se verifica automáticamente; revisa si aparece un motivo en esta pantalla.")
         record.approvalUrl?.let { url ->
             Action("Abrir aprobación en PayPal", { approval(PayPalReturnKind.COMPENSATION, record.collaborationId, url) }, enabled = enabled)
         }

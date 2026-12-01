@@ -113,12 +113,12 @@ class SandboxBillingViewModel @Inject constructor(
             } == true
         }
         // Solo consulta el resultado; aprobar, cobrar y reintentar siguen siendo acciones explícitas.
-        if (waiting || state.failure != null) load()
+        if (waiting || state.failure != null) load(preserveFeedback = true)
     }
 
-    private fun load() {
+    private fun load(preserveFeedback: Boolean = false) {
         val destination = ui.value.destination ?: return
-        runForOwner { active ->
+        runForOwner(clearFeedback = !preserveFeedback) { active ->
             when (destination.tab) {
                 BillingTab.METHODS -> {
                     trackedLink?.id?.let { id ->
@@ -443,10 +443,11 @@ class SandboxBillingViewModel @Inject constructor(
         }
     }
 
-    private fun runForOwner(work: suspend (BillingOwner) -> Unit) {
+    private fun runForOwner(clearFeedback: Boolean = true, work: suspend (BillingOwner) -> Unit) {
         val active = synchronize() ?: return
         if (ui.value.loading) return
-        mutableUi.value = ui.value.copy(loading = true, failure = null, notice = null)
+        mutableUi.value = if (clearFeedback) ui.value.copy(loading = true, failure = null, notice = null)
+            else ui.value.copy(loading = true)
         job = viewModelScope.launch(ExpectedAccount(active.id, active.expiry)) {
             try { work(active) }
             finally {

@@ -37,6 +37,21 @@ class SandboxBillingViewModelTest {
 
     @After fun cleanup() { owners.clear() }
 
+    @Test fun `automatic refresh preserves payment errors without retrying the command`() = runTest(main.dispatcher) {
+        auth.signIn("company@example.test", "pass")
+        val destination = BillingDestination(BillingTab.COMPENSATION, repository.collaboration)
+        vm.open(destination)
+        runCurrent()
+        repository.confirmFailure = ApiResult.Failure(ApiFailure(FailureKind.CONFLICT, "METHOD_REQUIRED", "Cuenta requerida", httpStatus = 422))
+        vm.confirmPayment(vm.ui.value.compensation!!)
+        runCurrent()
+        assertEquals("METHOD_REQUIRED", vm.ui.value.failure?.code)
+        vm.refreshAutomatically(destination)
+        runCurrent()
+        assertEquals("METHOD_REQUIRED", vm.ui.value.failure?.code)
+        assertEquals(1, repository.confirmations.size)
+    }
+
     @Test fun `automatic refresh loads linked method and stops polling completed authorization`() = runTest(main.dispatcher) {
         auth.signIn("company@example.test", "pass")
         val destination = BillingDestination(BillingTab.METHODS)
